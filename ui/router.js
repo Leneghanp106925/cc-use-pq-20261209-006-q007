@@ -28,16 +28,22 @@ async function queue(context) {
   const board = await request('/api/dashboard');
   if (!context.current()) return;
   const { counts, quantities } = board;
+  const returnAvailable = board.pools?.returnAvailable ?? 0;
   const cards = [
     ['全部批次', board.batches.length, '批次'],
     ['待复核', counts.recheck, '批次'],
-    ['可出库', quantities.available, '件'],
-    ['已出库', quantities.shipped, '件'],
+    ['当前可发', quantities.available + returnAvailable, '件'],
+    ['累计交接', quantities.shipped, '件'],
   ];
   const rows = board.batches.map(batch => [
     action(batch.id, 'inspection', batch.id, context),
     batch.style, batch.manufactured, label(batch.result), label(batch.status),
-    String(batch.available) + ' / ' + String(batch.remaining),
+    el('div', {}, String(batch.available) + ' / ' + String(batch.pools?.freshRemaining ?? batch.remaining),
+      batch.pools && batch.pools.returnedQuantity > 0
+        ? el('div', { class: 'chain-note' }, '退回 ' + batch.pools.returnedQuantity + ' 件' +
+          (batch.pools.pendingQuantity > 0 ? '（待检 ' + batch.pools.pendingQuantity + '）' : '') +
+          (batch.pools.returnAvailable > 0 ? ' · 合格可再出 ' + batch.pools.returnAvailable : ''))
+        : null),
     action('库存', 'stock', batch.id, context),
   ]);
   context.root.replaceChildren(
@@ -46,8 +52,9 @@ async function queue(context) {
       el('article', { class: 'metric' }, el('p', {}, title),
         el('strong', {}, number), el('small', {}, unit)))),
     el('section', { class: 'panel' }, table(
-      ['批号', '款式', '生产日', '检验情况', '处置', '可发 / 在库', '操作'], rows, '当前批次'),
-      el('p', { class: 'caption', 'data-revision': board.revision }, '档案版本 ' + board.revision)),
+      ['批号', '款式', '生产日', '检验情况', '处置', '可发 / 未离库', '操作'], rows, '当前批次'),
+      el('p', { class: 'caption', 'data-revision': board.revision }, '档案版本 ' + board.revision +
+        '；“可发”为当前放行有效的未离库件数，合格退回件在库存页办理再出库')),
     el('div', { class: 'page-title' }, el('h2', {}, '物料追查')),
     el('section', { class: 'panel' }, traceLookup(context)),
   );

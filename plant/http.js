@@ -77,6 +77,11 @@ async function api(request, url, desk, response) {
     if (collection === 'reports' && parts.length === 1) return desk.submitReport(body);
     if (collection === 'batches' && parts.length === 3 && action === 'decision') return desk.decide(id, body);
     if (collection === 'batches' && parts.length === 3 && action === 'ship') return desk.ship(id, body);
+    if (collection === 'batches' && parts.length === 3 && action === 'returns') return desk.registerReturn(id, body);
+    if (collection === 'batches' && parts.length === 3 && action === 'reship') return desk.reship(id, body);
+    if (collection === 'batches' && parts.length === 5 && parts[2] === 'returns' && parts[4] === 'recheck') {
+      return desk.recheckReturn(id, parts[3], body);
+    }
   }
   throw new DeskError(404, 'route', '没有此办理入口');
 }

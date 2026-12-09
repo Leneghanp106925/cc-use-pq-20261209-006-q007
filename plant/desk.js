@@ -3,6 +3,7 @@ import { normalizeReport, receiveReport, reportHistory, affectedBatches } from '
 import { inspectEvidence, releaseStatus, registerDecision, certificate, compareDecision } from '../quality/review.js';
 import { qualityLabel } from '../quality/summary.js';
 import { dispatch, inventorySnapshot } from './warehouse.js';
+import { registerReturn, recheckReturn, reshipReturn } from './returns.js';
 import { dashboard, lotTrace } from './trace.js';
 
 export class Desk {
@@ -77,6 +78,24 @@ export class Desk {
     role(body.actor, 'warehouse');
     return this.register.commit(body.actor, body.request, 'shipment', { id, body },
       data => dispatch(data, findBatch(data, id), body, this.clock()));
+  }
+
+  registerReturn(id, body) {
+    role(body.actor, 'warehouse');
+    return this.register.commit(body.actor, body.request, 'register-return', { id, body },
+      data => registerReturn(data, findBatch(data, id), body, this.clock()));
+  }
+
+  recheckReturn(id, reference, body) {
+    role(body.actor, 'lab');
+    return this.register.commit(body.actor, body.request, 'return-recheck', { id, reference, body },
+      data => recheckReturn(data, findBatch(data, id), reference, body, this.clock()));
+  }
+
+  reship(id, body) {
+    role(body.actor, 'warehouse');
+    return this.register.commit(body.actor, body.request, 'return-reship', { id, body },
+      data => reshipReturn(data, findBatch(data, id), body, this.clock()));
   }
 
   trace(lot) {

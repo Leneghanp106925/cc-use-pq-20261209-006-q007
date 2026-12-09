@@ -6,7 +6,7 @@
 - `npm start`：在 http://127.0.0.1:4173 打开批次总览。可用 `?mode=full` 打开等价整包入口。
 - `npm test`：运行质量、仓储、恢复及 HTTP 业务测试。
 - `npm run build`：生成两个构建、分包清单和各资源大小。
-- `npm run acceptance`：启动真实 Chromium，以冷缓存、400 像素和约 640 Kib/s 模拟下行比较两条完整业务链。浏览器路径默认 /ms-playwright/chromium-1194/chrome-linux/chrome，可通过 CHROMIUM_EXECUTABLE 指定预装程序。
+- `npm run acceptance`：启动真实 Chromium，以冷缓存、400 像素和约 640 Kib/s 模拟下行比较两条完整业务链：原有“放行→交接→新报告→暂扣/再放行→追查”链，以及“按两张不同原交接单部分退回→新报告影响两条池依据→再检合格→按链再出库”链；default 分包入口与 `?mode=full` 整包入口的业务结果逐项 deepEqual。脚本同时断言冷缓存移动默认入口从普通成衣总览到可选批号时，首屏脚本传输不超过 10 KiB。浏览器路径默认 /ms-playwright/chromium-1194/chrome-linux/chrome，可通过 CHROMIUM_EXECUTABLE 指定预装程序。
 
 档案默认存入 `var/desk.json`；可用 TEXTILE_FILE 指定独立文件。一个本地服务进程负责一份档案。默认模拟角色魏工（检验）、韩工（处置）、林工（仓储）仅供本地演示。
 
@@ -18,6 +18,14 @@
 
 每次出库有全局不重复的交接单、交接方、数量及所依据的处置单；只能从实际剩余数量和当前放行余额中办理。物料追查同时展示使用批次、当前库存和已经发生的流向。重复办理使用相同的操作者、请求号和业务输入取得原回执。已签凭证及出库记录不随更正重写。
 
+## 退回、再检与再出
+
+服装放行并按交接单交给门店后，门店退回只能**按原交接单**办理：一张原交接单可分多次部分退回，但同一交接单的累计退回不得超过其当时实际交接件数；退回单号、交接单号全局不可重复。重复提交同一退回（相同操作者、请求号与业务输入）只取回原回执，不增加数量。
+
+退回实物进入独立的**退回待检池**，与“原来从未出库的库存”严格分开：未离库库存仍由成衣批当前放行状态约束，原放行依据有效时可继续按普通交接单出库；退回货物在质量员（魏工）基于当前报告集合重新确认自身检验情况之前，一律不是可发品。再检时若收到该来料的新报告，证据指纹变化会同时影响未离库库存（放行转待复核、普通交接停止）和退回件的再检依据；当前依据存在不合格或未完成项时，退回件不能确认合格。再检结论分 `accepted`（合格）与 `rejected`（不合格隔离），每张退回单只能确认一次，并冻结当时的报告依据。
+
+合格退回件经新交接单办理**再出库**时，记录同时链接退回单与原交接单（`returnRef`、`originReference`），并按该退回单的合格余额累计控制，不得超过退回数量。再出库保留原放行凭证版本与再检指纹；批次库存、检验页和物料追查均展示“交接 → 退回 → 再检 → 再出”完整链条，可按原版本下载凭证。数量池口径：`freshRemaining = 初始 - 原渠道交接累计`；`returnAvailable = 再检合格退回 - 已再出`；台账 `remaining = 初始 - 全部交接（含再出）`仅用于兼容旧流向汇总。
+
 ## 公开 HTTP
 
 - GET /api/catalog、/api/dashboard：模拟目录及总览。
@@ -27,7 +35,10 @@
 - GET /api/reports?target=material&lot=CT-21&code=metals：报告历史。
 - POST /api/batches/G-101/decision：actor、request、expectedVersion、fingerprint、outcome（released 或 held）、note。
 - GET /api/batches/G-101/certificate?version=1；加 download=1 可下载原凭证。/compare?before=1&after=2 比较新旧。
-- GET /api/batches/G-101/stock；POST /api/batches/G-101/ship 提交 actor、request、reference、destination、quantity、expectedRemaining、decision、fingerprint。
-- GET /api/trace/CT-21；/api/trace/CT-21/export 下载同一追查范围。
+- GET /api/batches/G-101/stock；POST /api/batches/G-101/ship 提交 actor、request、reference、destination、quantity、expectedRemaining、decision、fingerprint（普通交接只扣减从未离库池，`expectedRemaining` 取 `pools.freshRemaining`）。
+- POST /api/batches/G-101/returns：actor（lin）、request、reference（退回单号）、shipment（原交接单）、quantity、note；累计退回受原交接数量限制。
+- POST /api/batches/G-101/returns/RT-01/recheck：actor（wei）、request、outcome（accepted/rejected）、note、fingerprint（须等于当前检验指纹；accepted 要求当前检验全部通过）。
+- POST /api/batches/G-101/reship：actor（lin）、request、reference（新交接单）、returnReference、destination、quantity、expectedAvailable（该退回单合格可再出余额）。
+- GET /api/trace/CT-21；/api/trace/CT-21/export 下载同一追查范围；trace 结果额外含 `poolTotals` 与每条库存的 `returns` 链条。
 
 数量均为件，日期使用 YYYY-MM-DD。错误回复提供 code、message 和可选 detail。

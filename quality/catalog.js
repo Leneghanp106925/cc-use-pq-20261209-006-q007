@@ -114,7 +114,7 @@ export function registerBatch(data, fields) {
     }
   }
   const batch = { id, style: fields.style, manufactured: date(fields.manufactured),
-    quantity: amount(fields.quantity, '成衣数量'), parts, decisions: [], movements: [] };
+    quantity: amount(fields.quantity, '成衣数量'), parts, decisions: [], movements: [], returns: [] };
   data.batches[id] = batch;
   return batch;
 }

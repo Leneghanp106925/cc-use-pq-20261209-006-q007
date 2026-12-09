@@ -79,6 +79,28 @@ function history(context, batch) {
     compare, comparison);
 }
 
+function inventoryDistinction(context, inventory) {
+  const pools = inventory.pools;
+  const rows = [
+    ['原来从未出库的库存', pools.freshRemaining,
+      inventory.release === 'released' && inventory.available > 0
+        ? '原放行仍有效时可继续交接' : '当前放行依据已变动或不可出库'],
+    ['门店退回 · 待再检', pools.pendingQuantity, '重新确认自身检验前不能作为可发品'],
+    ['退回 · 再检合格', pools.acceptedQuantity, '其中合格可再出 ' + pools.returnAvailable + ' 件'],
+    ['退回 · 再检不合格', pools.rejectedQuantity, '隔离处置，不得再出库'],
+  ];
+  const returnRows = inventory.returns.map(ret => [
+    ret.reference, ret.shipment, ret.quantity, label(ret.status),
+    action('再检', 'returnReview', context.id + ':' + ret.reference, context),
+  ]);
+  return panel('库存辨别 · 未离库库存与返回实物',
+    table(['库存类别', '件数', '办理含义'], rows),
+    inventory.returns.length
+      ? table(['退回单', '原交接单', '退回数', '再检状态', '操作'], returnRows)
+      : el('p', { class: 'caption' }, '本批暂无退回记录；退回须按原交接单办理。'),
+    action('仓储交接与退回办理', 'stock', context.id, context));
+}
+
 export async function render(context) {
   const data = await request('/api/batches/' + encodeURIComponent(context.id));
   if (!context.current()) return;
@@ -90,6 +112,7 @@ export async function render(context) {
       ['检验', label(inspection.result)], ['处置', label(release.status)],
       ['在库数量', inventory.remaining], ['可出库数量', inventory.available],
     ]),
+    inventoryDistinction(context, inventory),
     componentResults(context, data.quality),
     reports(context, inspection),
     decisionForm(context, data),

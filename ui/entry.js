@@ -3,6 +3,7 @@ mount({
   inspection: () => import('./inspection.js'),
   report: () => import('./report-form.js'),
   stock: () => import('./stock.js'),
+  returnReview: () => import('./return-review.js'),
   trace: () => import('./trace.js'),
   register: () => import('./register.js'),
 });

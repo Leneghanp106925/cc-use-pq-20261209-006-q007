@@ -2,6 +2,7 @@ export const outcomes = {
   passed: '全部通过', failed: '存在不合格', incomplete: '材料不全',
   missing: '缺少报告', unreviewed: '未处置', released: '已放行',
   held: '暂扣', recheck: '待重新核验',
+  pending: '退回待再检', accepted: '再检合格', rejected: '再检不合格',
 };
 
 export function el(tag, attributes = {}, ...children) {
